@@ -60,8 +60,8 @@ API_BASE = "https://api.cloudflare.com/client/v4/accounts"
 # pricing) is that model; Phoenix (hundreds of Neurons/image) is not.
 # SDXL is only a fallback if Flux itself is unavailable on the account.
 MODEL_CANDIDATES = [
+    # Stable Diffusion XL was retired by Cloudflare on 2026-11-20, so Flux schnell is the only model left.
     "@cf/black-forest-labs/flux-1-schnell",
-    "@cf/stabilityai/stable-diffusion-xl-base-1.0",
 ]
 
 FLUX_MODEL = "@cf/black-forest-labs/flux-1-schnell"
@@ -368,9 +368,16 @@ class ModelState:
 
 
 def _classify_error(err_text):
-    lowered = err_text.lower()
-    if any(tok in lowered for tok in
-           ["authentication", "invalid token", "unauthorized", "10000", "401"]):
+    import re
+    # Cloudflare appends a request id (a UUID such as 25b7c373-f773-4017-...). Numbers inside it used to be
+    # mistaken for status codes ("4017" contains "401"), which turned a retired-model error into a fake
+    # "credentials rejected" error. Strip UUIDs and match numbers as whole words only.
+    lowered = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", " ", err_text.lower())
+    num = lambda n: re.search(r"(?<![\w.-])" + n + r"(?![\w.-])", lowered) is not None
+    # A retired or removed model: never an auth or quota problem. Switch model (or report it clearly).
+    if "deprecated" in lowered or "no longer available" in lowered or "has been retired" in lowered or num("410") or num("5028"):
+        return "model_unavailable"
+    if any(tok in lowered for tok in ["authentication", "invalid token", "unauthorized"]) or num("10000") or num("401"):
         return "auth_error"
     if any(tok in lowered for tok in
            ["3030", "nsfw", "flagged", "inappropriate", "content policy", "safety filter"]):
@@ -378,7 +385,7 @@ def _classify_error(err_text):
     if any(tok in lowered for tok in
            ["neuron", "quota", "daily limit", "budget", "4006", "free allocation"]):
         return "quota_exhausted"  # account-wide — no point switching models, just park it
-    if "429" in err_text or "too many requests" in lowered or "rate limit" in lowered:
+    if "429" in lowered or "too many requests" in lowered or "rate limit" in lowered:
         return "rate_limit"
     if any(tok in lowered for tok in
            ["3003", "3004", "not found", "no such model", "unsupported", "not available", "404",
