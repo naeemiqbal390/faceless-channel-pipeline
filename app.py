@@ -1150,11 +1150,10 @@ with tab_align:
 
 with tab_images:
     st.markdown("### Generate Images (Cloudflare Workers AI)")
-    st.caption("Full-step SDXL diffusion (Leonardo Phoenix tried first where your account has it, "
-               "flux-schnell as a fast last resort). Free tier is 10,000 Neurons/day, no card, "
-               "resetting at 00:00 UTC — roughly 40-50 full-quality images/day. Once a day's "
-               "quota runs out, remaining scenes stay parked; come back after the reset and "
-               "click Generate again (or Resume) to continue exactly where it stopped.")
+    st.caption("Pictures are made with Flux schnell on Cloudflare (the free daily Neuron allowance resets at "
+               "00:00 UTC, which is 05:00 Pakistan time; extra accounts in Secrets are used in order). When a "
+               "day's quota runs out, the remaining scenes stay parked: press Generate Images again after the "
+               "reset and only the missing ones are made.")
 
     uploaded_manifest = st.file_uploader("scene_manifest.csv (optional)", type=["csv"], key="tab_images_uploader")
 
